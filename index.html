@@ -1690,6 +1690,21 @@
     </div>
   </div>
 
+  <!-- ==================== READY-TO-SAVE IMAGE MODAL (1-TAP SAVE IMAGE) ==================== -->
+  <div id="ready-save-modal" class="modal-backdrop hidden" style="z-index:127;" onclick="if(event.target===this) closeReadySaveModal()">
+    <div class="modal-card" style="max-width:380px;text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="margin:0;font-size:15.5px;color:var(--primary-dark);">📲 พร้อมบันทึกรูปภาพ</h3>
+        <button class="icon-btn" style="min-height:32px;padding:4px 10px;" onclick="closeReadySaveModal()">✕</button>
+      </div>
+      <div class="lightbox-img-wrap" style="max-height:54dvh;margin-bottom:10px;">
+        <img id="ready-save-preview" alt="Save Photo" style="max-height:48dvh;" />
+      </div>
+      <button class="btn-primary" style="width:100%;max-width:none;min-height:44px;font-size:14.5px;" onclick="triggerReadySave()">📲 แตะเพื่อบันทึกรูปภาพ</button>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:8px;">แตะปุ่มด้านบนเพื่อ Save Image ลงเครื่อง หรือกดค้างที่รูปภาพ</div>
+    </div>
+  </div>
+
   <!-- ==================== QR SCAN SAVE IMAGE PAGE ==================== -->
   <div id="qr-save-screen" class="maintenance-overlay hidden" style="z-index:118;justify-content:flex-start;overflow-y:auto;padding:20px 16px;">
     <div style="width:100%;max-width:420px;margin:auto;text-align:center;">
@@ -3880,19 +3895,64 @@
     /* =====================================================================
        10. SAVE IMAGE TO MOBILE PHOTOS APP, FINALIZE & QR CODE
        ===================================================================== */
-    async function saveBlobToDevice(blob, filename, mimeType) {
+    const _cloudBlobCache = new Map();
+    const _cloudBlobPending = new Map();
+    let _readySaveData = null;
+
+    function closeReadySaveModal() {
+      document.getElementById('ready-save-modal').classList.add('hidden');
+      if (_readySaveData && _readySaveData.tempObjUrl) {
+        try { URL.revokeObjectURL(_readySaveData.tempObjUrl); } catch (e) {}
+      }
+      _readySaveData = null;
+    }
+
+    function showReadySaveModal(blob, filename, mimeType, previewUrl = '') {
+      if (_readySaveData && _readySaveData.tempObjUrl) {
+        try { URL.revokeObjectURL(_readySaveData.tempObjUrl); } catch (e) {}
+      }
+      const tempObjUrl = blob ? URL.createObjectURL(blob) : '';
+      _readySaveData = { blob, filename, mimeType, tempObjUrl };
+      const img = document.getElementById('ready-save-preview');
+      if (img) img.src = tempObjUrl || previewUrl || './icon-192.png';
+      document.getElementById('ready-save-modal').classList.remove('hidden');
+    }
+
+    async function triggerReadySave() {
+      if (!_readySaveData) return;
+      const { blob, filename, mimeType } = _readySaveData;
+      closeReadySaveModal();
+      await saveBlobToDevice(blob, filename, mimeType, '', true);
+    }
+
+    async function saveBlobToDevice(blob, filename, mimeType, previewUrl = '', skipReadyModal = false) {
       if (!blob) return;
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') ||
+        (navigator.maxTouchPoints > 1 && window.innerWidth <= 1024);
+      let shareSupported = false;
+
       try {
         if (typeof File !== 'undefined' && navigator.share) {
           const file = new File([blob], filename, { type: mimeType });
           if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+            shareSupported = true;
             await navigator.share({ files: [file], title: 'Photos by Bosu' });
             return;
           }
         }
       } catch (err) {
         if (err && err.name === 'AbortError') return;
+        if (!skipReadyModal && isMobile) {
+          showReadySaveModal(blob, filename, mimeType, previewUrl);
+          return;
+        }
       }
+
+      if (!skipReadyModal && isMobile && !shareSupported) {
+        showReadySaveModal(blob, filename, mimeType, previewUrl);
+        return;
+      }
+
       const url = URL.createObjectURL(blob);
       triggerBlobDownload(url, filename);
       setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -4064,24 +4124,65 @@
       return fallbackUrl || window.location.href;
     }
 
+    function preloadCloudBlob(fileId, mimeType = 'image/png') {
+      if (!fileId) return Promise.resolve(null);
+      const key = `${fileId}:${mimeType}`;
+      if (_cloudBlobCache.has(key)) return Promise.resolve(_cloudBlobCache.get(key));
+      if (_cloudBlobPending.has(key)) return _cloudBlobPending.get(key);
+
+      const p = (async () => {
+        for (const u of [
+          `https://lh3.googleusercontent.com/d/${fileId}=s0`,
+          `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`
+        ]) {
+          try {
+            const res = await fetch(u, { mode: 'cors' });
+            if (res.ok) {
+              const blob = await res.blob();
+              if (blob && blob.size > 0) {
+                _cloudBlobCache.set(key, blob);
+                return blob;
+              }
+            }
+          } catch (e) {}
+        }
+        return null;
+      })().finally(() => {
+        _cloudBlobPending.delete(key);
+      });
+      _cloudBlobPending.set(key, p);
+      return p;
+    }
+
     async function saveCloudFileToDevice(fileId, mimeType, fallbackUrl) {
       if (!fileId) {
         if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener');
         return;
       }
-      const ext = mimeType === 'image/gif' ? 'gif' : 'png';
-      const url = `https://lh3.googleusercontent.com/d/${fileId}=s0`;
+      const safeMime = mimeType || 'image/png';
+      const ext = safeMime === 'image/gif' ? 'gif' : 'png';
+      const filename = `photos_by_bosu_${Date.now()}.${ext}`;
+      const previewUrl = `https://lh3.googleusercontent.com/d/${fileId}=w1600`;
+      const cacheKey = `${fileId}:${safeMime}`;
+
+      const cached = _cloudBlobCache.get(cacheKey);
+      if (cached) {
+        await saveBlobToDevice(cached, filename, cached.type || safeMime, previewUrl);
+        return;
+      }
+
       showCuteLoader('กำลังเตรียมบันทึกรูปภาพ...');
       try {
-        const res = await fetch(url, { mode: 'cors', cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const blob = await res.blob();
+        const blob = await preloadCloudBlob(fileId, safeMime);
         hideCuteLoader();
-        await saveBlobToDevice(blob, `photos_by_bosu_${Date.now()}.${ext}`, mimeType || blob.type || `image/${ext}`);
+        if (blob) {
+          await saveBlobToDevice(blob, filename, blob.type || safeMime, previewUrl);
+          return;
+        }
       } catch (e) {
         hideCuteLoader();
-        if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener');
       }
+      if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener');
     }
 
     function switchQrMode(mode) {
@@ -4323,10 +4424,7 @@
               ${inSelect ? '' : `
               <div style="display:flex;gap:5px;padding-top:2px;">
                 <button class="icon-btn" style="flex:1;padding:4px 6px;min-height:30px;font-size:12px;" onclick="openItemQrModal('${item.id}')">📱 QR</button>
-                ${item.localPng
-                  ? `<button class="icon-btn" style="padding:4px 8px;min-height:30px;font-size:12px;" onclick="downloadGalleryLocal('${item.id}')">⬇️</button>`
-                  : `<a class="icon-btn" style="padding:4px 8px;min-height:30px;font-size:12px;" href="${item.photoDownloadUrl || item.photoViewUrl}" target="_blank" rel="noopener">⬇️</a>`
-                }
+                <button class="icon-btn" style="padding:4px 8px;min-height:30px;font-size:12px;" onpointerdown="preloadGalleryItem('${item.id}')" onclick="saveGalleryItemToDevice('${item.id}')">⬇️</button>
                 ${deleteBtn}
               </div>`}
             </div>
@@ -4386,11 +4484,27 @@
       return items;
     }
 
-    function downloadGalleryLocal(id) {
+    function preloadGalleryItem(id) {
       const it = state.galleryItems.find(x => x.id === id);
-      if (it && it.localPng) {
-        saveBlobToDevice(dataUrlToBlob(it.localPng), `${id}.png`, 'image/png');
+      if (!it || it.localPng) return;
+      const fid = extractDriveFileId(it);
+      if (fid) preloadCloudBlob(fid, 'image/png');
+    }
+
+    function saveGalleryItemToDevice(id) {
+      const it = state.galleryItems.find(x => x.id === id);
+      if (!it) return;
+      if (it.localPng) {
+        saveBlobToDevice(dataUrlToBlob(it.localPng), `photos_by_bosu_${id}.png`, 'image/png', it.localPng);
+        return;
       }
+      const fid = extractDriveFileId(it);
+      const fallbackUrl = it.photoDownloadUrl || it.photoViewUrl || '';
+      saveCloudFileToDevice(fid, 'image/png', fallbackUrl);
+    }
+
+    function downloadGalleryLocal(id) {
+      saveGalleryItemToDevice(id);
     }
 
     async function deleteGalleryItem(id) {
@@ -4438,9 +4552,8 @@
       const cleanTime = cleanTimeDisplay(item.timeStr);
       document.getElementById('lightbox-meta').textContent = `${formatDateToThaiBE(item.dateStr) || ''}${cleanTime ? ' • ' + cleanTime : ''}`;
 
-      const dlBtn = item.localPng
-        ? `<button class="btn-primary" style="padding:8px 16px;font-size:13px;min-height:38px;max-width:none;" onclick="downloadGalleryLocal('${item.id}')">📲 บันทึกรูปภาพ</button>`
-        : `<a class="btn-primary" style="padding:8px 16px;font-size:13px;min-height:38px;max-width:none;" href="${item.photoDownloadUrl || item.photoViewUrl}" target="_blank" rel="noopener">⬇️ ดาวน์โหลด</a>`;
+      preloadGalleryItem(item.id);
+      const dlBtn = `<button class="btn-primary" style="padding:8px 16px;font-size:13px;min-height:38px;max-width:none;" onclick="saveGalleryItemToDevice('${item.id}')">📲 บันทึกรูปภาพ</button>`;
       const adminDel = state.adminLoggedIn
         ? `<button class="btn-secondary" style="padding:8px 14px;font-size:13px;min-height:38px;color:#DC2626;" onclick="closeGalleryLightbox(); deleteGalleryItem('${item.id}')">🗑️ ลบภาพ</button>`
         : '';
@@ -4489,11 +4602,12 @@
       const mime = isPhoto ? 'image/png' : 'image/gif';
 
       if (fid || dlUrl) {
+        if (fid) preloadCloudBlob(fid, mime);
         renderQrToCanvas(canvas, buildQrSaveUrl(fid, mime, dlUrl));
         cap.textContent = '📱 สแกน QR เพื่อบันทึกรูปภาพลงเครื่อง';
         links.innerHTML = fid
           ? `<button class="btn-primary" style="padding:8px 16px;font-size:13px;min-height:38px;max-width:none;" onclick="saveCloudFileToDevice('${fid}', '${mime}', '${escapeHtml(dlUrl || '')}')">📲 บันทึกรูปภาพ</button>`
-          : `<a class="btn-primary" style="padding:8px 16px;font-size:13px;min-height:38px;max-width:none;" href="${dlUrl}" target="_blank" rel="noopener">⬇️ ดาวน์โหลด</a>`;
+          : `<button class="btn-primary" style="padding:8px 16px;font-size:13px;min-height:38px;max-width:none;" onclick="saveGalleryItemToDevice('${item.id}')">📲 บันทึกรูปภาพ</button>`;
       } else {
         renderQrToCanvas(canvas, window.location.href);
         cap.textContent = '💾 บันทึกเฉพาะในเครื่องนี้';
@@ -4871,6 +4985,11 @@
 
     document.addEventListener('keydown', (e) => {
       if (!document.getElementById('boot-splash-screen').classList.contains('hidden')) return;
+      if (!document.getElementById('ready-save-modal').classList.contains('hidden')) {
+        if (e.key === 'Escape') { e.preventDefault(); closeReadySaveModal(); }
+        else if (e.key === 'Enter') { e.preventDefault(); triggerReadySave(); }
+        return;
+      }
       if (!document.getElementById('qr-save-screen').classList.contains('hidden')) return;
       if (!document.getElementById('cute-loading-popup').classList.contains('hidden')) return;
       if (!document.getElementById('cute-confirm-modal').classList.contains('hidden')) {
@@ -4978,6 +5097,7 @@
 
     let _qrSaveBlob = null;
     let _qrSaveMeta = null;
+    let _qrSavePromise = null;
 
     async function initQrSaveLanding(fid, mime) {
       const safeMime = mime === 'image/gif' ? 'image/gif' : 'image/png';
@@ -5000,18 +5120,31 @@
       imgEl.onerror = () => handleGalleryImgError(imgEl);
       imgEl.src = candidates[0];
 
-      // Pre-fetch blob immediately so tapping Save Image opens native Share Sheet synchronously in user gesture
-      try {
-        const res = await fetch(`https://lh3.googleusercontent.com/d/${fid}=s0`, { mode: 'cors' });
-        if (res.ok) _qrSaveBlob = await res.blob();
-      } catch (e) {}
+      const btn = document.getElementById('qr-save-btn');
+      if (btn) btn.textContent = '⏳ กำลังเตรียมรูปภาพ...';
+
+      _qrSavePromise = preloadCloudBlob(fid, safeMime).then(blob => {
+        _qrSaveBlob = blob;
+        if (btn) btn.textContent = '📲 บันทึกรูปภาพ';
+        return blob;
+      });
+      await _qrSavePromise;
     }
 
     async function saveQrLandingImage() {
       if (!_qrSaveMeta) return;
       if (_qrSaveBlob) {
-        await saveBlobToDevice(_qrSaveBlob, _qrSaveMeta.filename, _qrSaveMeta.mime);
+        await saveBlobToDevice(_qrSaveBlob, _qrSaveMeta.filename, _qrSaveMeta.mime, `https://lh3.googleusercontent.com/d/${_qrSaveMeta.fid}=w1600`);
         return;
+      }
+      if (_qrSavePromise) {
+        showCuteLoader('กำลังเตรียมบันทึกรูปภาพ...');
+        const blob = await _qrSavePromise;
+        hideCuteLoader();
+        if (blob) {
+          await saveBlobToDevice(blob, _qrSaveMeta.filename, _qrSaveMeta.mime, `https://lh3.googleusercontent.com/d/${_qrSaveMeta.fid}=w1600`);
+          return;
+        }
       }
       await saveCloudFileToDevice(
         _qrSaveMeta.fid,
