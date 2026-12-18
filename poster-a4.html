@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ป้ายวิธีใช้งาน - Photos by Bosu (A4 แนวตั้ง)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #FFF7FA;
+      --primary: #FF5D9E;
+      --primary-dark: #E04084;
+      --primary-soft: #FFE4F0;
+      --accent: #7C5CFC;
+      --accent-soft: #EFEAFE;
+      --mint: #10B981;
+      --mint-soft: #D1FAE5;
+      --butter-soft: #FEF3C7;
+      --sky-soft: #DBEAFE;
+      --text: #2D2235;
+      --muted: #6E5F7A;
+      --border: #F5CFE1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Mali', sans-serif;
+      color: var(--text);
+      background: #F4EAF2;
+    }
+
+    /* Top Print Toolbar (Hidden when printing) */
+    .print-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1.5px solid var(--border);
+    }
+
+    .print-btn {
+      font-family: inherit;
+      background: linear-gradient(135deg, var(--primary), #FF3F8A);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 22px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(255, 93, 158, 0.28);
+    }
+
+    .print-note {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Exact A4 Portrait Sheet (210mm x 297mm) */
+    .a4-page {
+      width: 210mm;
+      height: 297mm;
+      margin: 18px auto;
+      padding: 12mm 13mm;
+      background: radial-gradient(circle at top left, #FFE5F1 0%, #FFF9FC 48%, #F1EBFF 100%);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 18px 46px rgba(45, 34, 53, 0.16);
+    }
+
+    .inner-frame {
+      flex: 1;
+      border: 3px dashed #FFB8D6;
+      border-radius: 26px;
+      background: rgba(255, 255, 255, 0.72);
+      padding: 10mm 11mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .deco {
+      position: absolute;
+      font-size: 24px;
+      opacity: 0.75;
+      pointer-events: none;
+    }
+
+    /* Header */
+    .poster-header {
+      text-align: center;
+      margin-bottom: 4mm;
+    }
+
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border: 2px solid #FFD6E7;
+      border-radius: 999px;
+      padding: 5px 16px 5px 7px;
+      box-shadow: 0 6px 16px rgba(255, 93, 158, 0.15);
+      margin-bottom: 3.5mm;
+    }
+
+    .brand-pill img {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .brand-pill span {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+
+    .poster-title {
+      margin: 0;
+      font-size: 27pt;
+      font-weight: 700;
+      color: var(--primary-dark);
+      line-height: 1.2;
+      letter-spacing: 0.2px;
+    }
+
+    .poster-subtitle {
+      margin: 2mm 0 0;
+      font-size: 12.5pt;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* 4 Cute Step Cards */
+    .steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5.2mm;
+      margin: 3mm 0;
+    }
+
+    .step-card {
+      background: #fff;
+      border: 2.2px solid #FFD6E7;
+      border-radius: 22px;
+      padding: 4.8mm 5.5mm;
+      display: flex;
+      align-items: center;
+      gap: 5mm;
+      box-shadow: 0 8px 20px rgba(255, 93, 158, 0.1);
+    }
+
+    .step-card.s2 { border-color: #D9CEFF; }
+    .step-card.s3 { border-color: #FDE68A; }
+    .step-card.s4 { border-color: #A7F3D0; }
+
+    .step-num-wrap {
+      flex-shrink: 0;
+      width: 58px;
+      height: 58px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #FF79B0, #FF4D94);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 14px rgba(255, 93, 158, 0.25);
+    }
+
+    .step-card.s2 .step-num-wrap {
+      background: linear-gradient(135deg, #9B7FFF, #7C5CFC);
+      box-shadow: 0 6px 14px rgba(124, 92, 252, 0.24);
+    }
+
+    .step-card.s3 .step-num-wrap {
+      background: linear-gradient(135deg, #FBBF24, #F59E0B);
+      box-shadow: 0 6px 14px rgba(245, 158, 11, 0.24);
+    }
+
+    .step-card.s4 .step-num-wrap {
+      background: linear-gradient(135deg, #34D399, #10B981);
+      box-shadow: 0 6px 14px rgba(16, 185, 129, 0.24);
+    }
+
+    .step-num-ico {
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .step-num-label {
+      font-size: 10px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .step-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .step-heading {
+      margin: 0 0 1.4mm;
+      font-size: 14.5pt;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .step-desc {
+      margin: 0;
+      font-size: 10.8pt;
+      line-height: 1.48;
+      color: var(--muted);
+    }
+
+    .chip-hl {
+      display: inline-block;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+      font-weight: 700;
+      padding: 0 7px;
+      border-radius: 999px;
+    }
+
+    .step-card.s2 .chip-hl { background: var(--accent-soft); color: #5B21B6; }
+    .step-card.s3 .chip-hl { background: var(--butter-soft); color: #92400E; }
+    .step-card.s4 .chip-hl { background: var(--mint-soft); color: #065F46; }
+
+    /* Tips & Bottom QR Footer */
+    .bottom-row {
+      display: flex;
+      align-items: center;
+      gap: 5mm;
+      background: linear-gradient(135deg, #FFF0F6, #F3EEFF);
+      border: 2px solid #F5CFE1;
+      border-radius: 20px;
+      padding: 4.5mm 5.5mm;
+      margin-top: 2mm;
+    }
+
+    .tips-col {
+      flex: 1;
+    }
+
+    .tips-title {
+      font-size: 12pt;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin: 0 0 1.8mm;
+    }
+
+    .tips-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 10pt;
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    .qr-col {
+      flex-shrink: 0;
+      text-align: center;
+      background: #fff;
+      border: 2px solid #FFD6E7;
+      border-radius: 16px;
+      padding: 6px 8px;
+    }
+
+    .qr-col canvas {
+      display: block;
+      margin: 0 auto 3px;
+    }
+
+    .qr-col-cap {
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+
+    @media print {
+      html, body {
+        background: #fff;
+        width: 210mm;
+        height: 297mm;
+      }
+      .print-toolbar {
+        display: none !important;
+      }
+      .a4-page {
+        margin: 0;
+        box-shadow: none;
+        page-break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-toolbar">
+    <button class="print-btn" onclick="window.print()">🖨️ พิมพ์ป้าย / บันทึกเป็น PDF (A4 แนวตั้ง)</button>
+    <span class="print-note">ตั้งค่ากระดาษ: A4 • แนวตั้ง (Portrait) • เปิด "กราฟิกพื้นหลัง (Background graphics)"</span>
+  </div>
+
+  <main class="a4-page">
+    <div class="inner-frame">
+      <span class="deco" style="top:14px;left:18px;">✨</span>
+      <span class="deco" style="top:16px;right:20px;">💖</span>
+      <span class="deco" style="bottom:14px;left:22px;">🌸</span>
+      <span class="deco" style="bottom:14px;right:22px;">⭐</span>
+
+      <header class="poster-header">
+        <div class="brand-pill">
+          <img src="./icon-192.png" alt="Photos by Bosu" />
+          <span>Photos by Bosu</span>
+        </div>
+        <h1 class="poster-title">วิธีถ่ายรูปง่ายๆ 4 ขั้นตอน 📸</h1>
+        <p class="poster-subtitle">มาถ่ายรูปเก็บความทรงจำสุดคิ้วท์กันเถอะ ✨</p>
+      </header>
+
+      <section class="steps-list">
+        <div class="step-card s1">
+          <div class="step-num-wrap">
+            <span class="step-num-ico">🚀</span>
+            <span class="step-num-label">ขั้นที่ 1</span>
+          </div>
+          <div class="step-content">
+            <h2 class="step-heading">กดเริ่มถ่าย &amp; เลือกรูปแบบกรอบ</h2>
+            <p class="step-desc">
+              แตะปุ่ม <span class="chip-hl">🚀 เริ่มถ่าย</span> จากนั้นเลือกเลย์เอาต์ที่ชอบ (มีให้เลือกถึง 12 แบบ!)
+              ตั้งเวลานับถอยหลัง แล้วกด <span class="chip-hl">📸 ถ่ายรูปเลย</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="step-card s2">
+          <div class="step-num-wrap">
+            <span class="step-num-ico">📸</span>
+            <span class="step-num-label">ขั้นที่ 2</span>
+          </div>
+          <div class="step-content">
+            <h2 class="step-heading">เลือกฟิลเตอร์ &amp; โพสท่าสวยๆ</h2>
+            <p class="step-desc">
+              ลองฟิลเตอร์สดได้ 24 แบบ แล้วกดปุ่ม <span class="chip-hl">ชัตเตอร์</span>
+              กล้องจะนับถอยหลังถ่ายครบทุกช่อง และสุ่มตกแต่งภาพน่ารักให้อัตโนมัติทันที!
+            </p>
+          </div>
+        </div>
+
+        <div class="step-card s3">
+          <div class="step-num-wrap">
+            <span class="step-num-ico">🎨</span>
+            <span class="step-num-label">ขั้นที่ 3</span>
+          </div>
+          <div class="step-content">
+            <h2 class="step-heading">ตกแต่งเพิ่มเติมตามสไตล์</h2>
+            <p class="step-desc">
+              เปลี่ยนสีและลายเฟรมได้ 28 แบบ ใส่สติกเกอร์ เขียนข้อความ-วันที่
+              หรือกด <span class="chip-hl">🪄 อัตโนมัติ</span> เสร็จแล้วกด <span class="chip-hl">✨ บันทึก &amp; QR</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="step-card s4">
+          <div class="step-num-wrap">
+            <span class="step-num-ico">📱</span>
+            <span class="step-num-label">ขั้นที่ 4</span>
+          </div>
+          <div class="step-content">
+            <h2 class="step-heading">สแกน QR รับภาพ &amp; GIF เข้ามือถือ</h2>
+            <p class="step-desc">
+              ใช้กล้องมือถือสแกน <span class="chip-hl">QR Code</span> (เลือกรับได้ทั้งรูปนิ่งและ GIF)
+              แล้วแตะ <span class="chip-hl">📲 บันทึกรูปภาพ</span> เพื่อ Save Image ลงเครื่องได้เลย!
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="bottom-row">
+        <div class="tips-col">
+          <h3 class="tips-title">💡 เคล็ดลับใช้งานสะดวกยิ่งขึ้น</h3>
+          <ul class="tips-list">
+            <li><strong>ปุ่มเดียวจบ:</strong> บนคอมพิวเตอร์กดปุ่ม <strong>Enter</strong> เพื่อไปขั้นต่อไปได้ทุกหน้า</li>
+            <li><strong>คลังภาพ:</strong> เปิดดูรูปย้อนหลัง สแกน QR หรือกดบันทึกรูปได้ตลอดเวลา</li>
+            <li><strong>กลับหน้าหลักอัตโนมัติ:</strong> หน้า QR จะนับถอยหลัง 3 นาทีเพื่อเตรียมพร้อมให้คนถัดไป</li>
+          </ul>
+        </div>
+        <div class="qr-col">
+          <canvas id="poster-app-qr" width="84" height="84"></canvas>
+          <div class="qr-col-cap">สแกนเปิดแอป ✨</div>
+        </div>
+      </footer>
+    </div>
+  </main>
+
+  <script>
+    (function renderPosterQr() {
+      const canvas = document.getElementById('poster-app-qr');
+      if (!canvas || typeof qrcode !== 'function') return;
+      const ctx = canvas.getContext('2d');
+      const size = canvas.width;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, size, size);
+      try {
+        const qr = qrcode(0, 'M');
+        qr.addData('https://bosu-nsoq.github.io/photobooth/');
+        qr.make();
+        const count = qr.getModuleCount();
+        const pad = 4;
+        const cell = (size - pad * 2) / count;
+        ctx.fillStyle = '#2D2235';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) {
+              ctx.fillRect(pad + c * cell, pad + r * cell, Math.ceil(cell), Math.ceil(cell));
+            }
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>
