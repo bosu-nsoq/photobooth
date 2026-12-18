@@ -324,6 +324,7 @@
 <body>
   <div class="print-toolbar">
     <button class="print-btn" onclick="window.print()">🖨️ พิมพ์ป้าย / บันทึกเป็น PDF (A4 แนวตั้ง)</button>
+    <button class="print-btn" style="background:#fff;color:#7C5CFC;border:2px solid #D9CEFF;box-shadow:none;" onclick="if(window.opener){window.close();}else{window.location.href='./';}">← กลับแอป</button>
     <span class="print-note">ตั้งค่ากระดาษ: A4 • แนวตั้ง (Portrait) • เปิด "กราฟิกพื้นหลัง (Background graphics)"</span>
   </div>
 
@@ -443,6 +444,13 @@
         }
       } catch (e) {}
     })();
+
+    if (new URLSearchParams(window.location.search).get('print') === '1') {
+      window.addEventListener('load', () => {
+        const ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+        ready.then(() => setTimeout(() => window.print(), 300));
+      });
+    }
   </script>
 </body>
 </html>

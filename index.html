@@ -1554,7 +1554,7 @@
           <button class="icon-btn admin-only hidden" id="btn-gallery-select" style="padding:5px 8px;min-height:32px;font-size:12px;" onclick="toggleGallerySelectMode()">☑️ เลือก</button>
           <button class="icon-btn hidden" id="btn-gallery-select-all" style="padding:5px 8px;min-height:32px;font-size:12px;" onclick="toggleSelectAllGallery()">เลือกทั้งหมด</button>
           <button class="icon-btn hidden" id="btn-gallery-delete-selected" style="padding:5px 8px;min-height:32px;font-size:12px;color:#fff;background:#EF4444;border-color:#EF4444;" onclick="deleteSelectedGalleryItems()">🗑️ ลบ (0)</button>
-          <button class="icon-btn admin-only hidden" id="btn-print-report" style="padding:5px 8px;min-height:32px;" onclick="printGalleryReport()" title="พิมพ์รายงาน">🖨️</button>
+          <button class="icon-btn admin-only hidden" id="btn-print-report" style="padding:5px 8px;min-height:32px;" onclick="openAdminPrintModal()" title="เลือกพิมพ์">🖨️</button>
         </div>
       </div>
 
@@ -1768,6 +1768,48 @@
         <img id="lightbox-img" alt="Full Photo" />
       </div>
       <div id="lightbox-actions" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN PRINT CHOOSER MODAL ==================== -->
+  <div id="admin-print-modal" class="modal-backdrop hidden" style="z-index:96;" onclick="if(event.target===this) closeAdminPrintModal()">
+    <div class="modal-card" style="max-width:440px;text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 id="admin-print-title" style="margin:0;font-size:16px;color:var(--primary-dark);">🖨️ เลือกสิ่งที่ต้องการพิมพ์</h3>
+        <button class="icon-btn" style="min-height:32px;padding:4px 10px;" onclick="closeAdminPrintModal()">✕</button>
+      </div>
+
+      <div id="admin-print-menu" style="display:flex;flex-direction:column;gap:10px;">
+        <button class="opt-box" style="cursor:pointer;text-align:left;display:flex;align-items:center;gap:12px;width:100%;transition:transform 0.12s;" onclick="printHowToPoster()">
+          <div style="width:46px;height:46px;border-radius:14px;background:var(--primary-soft);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">📋</div>
+          <div>
+            <div style="font-weight:700;font-size:14.5px;color:var(--text);">พิมพ์วิธีการใช้งาน</div>
+            <div style="font-size:11.5px;color:var(--muted);">ป้ายประกาศขั้นตอนการถ่ายรูป ขนาด A4 แนวตั้ง</div>
+          </div>
+        </button>
+
+        <button class="opt-box" style="cursor:pointer;text-align:left;display:flex;align-items:center;gap:12px;width:100%;transition:transform 0.12s;" onclick="showAdminPrintPhotosStep()">
+          <div style="width:46px;height:46px;border-radius:14px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">🖼️</div>
+          <div>
+            <div style="font-weight:700;font-size:14.5px;color:var(--text);">พิมพ์รูปภาพ</div>
+            <div style="font-size:11.5px;color:var(--muted);">เลือกรูปภาพจากคลังเพื่อสั่งพิมพ์ลงกระดาษ</div>
+          </div>
+        </button>
+
+        <button class="icon-btn" style="width:100%;min-height:36px;font-size:12px;color:var(--muted);" onclick="closeAdminPrintModal(); printGalleryReport();">📊 พิมพ์รายงานตารางสรุป</button>
+      </div>
+
+      <div id="admin-print-photos-step" class="hidden" style="text-align:left;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+          <button class="icon-btn" style="min-height:30px;padding:4px 10px;font-size:12px;" onclick="backToAdminPrintMenu()">← กลับ</button>
+          <div style="display:flex;gap:5px;">
+            <button class="icon-btn" style="min-height:30px;padding:4px 9px;font-size:11.5px;" onclick="toggleSelectAllPrintPhotos(true)">เลือกทั้งหมด</button>
+            <button class="icon-btn" style="min-height:30px;padding:4px 9px;font-size:11.5px;" onclick="toggleSelectAllPrintPhotos(false)">ล้าง</button>
+          </div>
+        </div>
+        <div id="admin-print-photo-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:48dvh;overflow-y:auto;padding:2px;margin-bottom:10px;"></div>
+        <button id="btn-execute-print-photos" class="btn-primary" style="width:100%;max-width:none;min-height:42px;font-size:14px;" onclick="executePrintSelectedPhotos()">🖨️ พิมพ์รูปที่เลือก (0)</button>
+      </div>
     </div>
   </div>
 
@@ -4680,6 +4722,116 @@
       return (!raw || raw === 'WNTK Photos') ? 'Photos by Bosu' : raw;
     }
 
+    const _printSelectedIds = new Set();
+
+    function openAdminPrintModal() {
+      if (!state.adminLoggedIn) return;
+      backToAdminPrintMenu();
+      document.getElementById('admin-print-modal').classList.remove('hidden');
+    }
+
+    function closeAdminPrintModal() {
+      document.getElementById('admin-print-modal').classList.add('hidden');
+    }
+
+    function backToAdminPrintMenu() {
+      document.getElementById('admin-print-title').textContent = '🖨️ เลือกสิ่งที่ต้องการพิมพ์';
+      document.getElementById('admin-print-menu').classList.remove('hidden');
+      document.getElementById('admin-print-photos-step').classList.add('hidden');
+    }
+
+    function printHowToPoster() {
+      closeAdminPrintModal();
+      const posterUrl = './poster-a4.html?print=1';
+      const w = window.open(posterUrl, '_blank');
+      if (!w) window.location.href = posterUrl;
+    }
+
+    async function showAdminPrintPhotosStep() {
+      _printSelectedIds.clear();
+      if (!state.galleryItems || !state.galleryItems.length) {
+        await loadGalleryItems();
+      }
+      if (state.galleryItems && state.galleryItems.length) {
+        _printSelectedIds.add(state.galleryItems[0].id);
+      }
+      document.getElementById('admin-print-title').textContent = '🖼️ เลือกรูปภาพที่ต้องการพิมพ์';
+      document.getElementById('admin-print-menu').classList.add('hidden');
+      document.getElementById('admin-print-photos-step').classList.remove('hidden');
+      renderAdminPrintPhotoGrid();
+    }
+
+    function togglePrintPhotoSelection(id) {
+      if (_printSelectedIds.has(id)) _printSelectedIds.delete(id);
+      else _printSelectedIds.add(id);
+      renderAdminPrintPhotoGrid();
+    }
+
+    function toggleSelectAllPrintPhotos(selectAll) {
+      _printSelectedIds.clear();
+      if (selectAll) {
+        (state.galleryItems || []).forEach(it => _printSelectedIds.add(it.id));
+      }
+      renderAdminPrintPhotoGrid();
+    }
+
+    function renderAdminPrintPhotoGrid() {
+      const grid = document.getElementById('admin-print-photo-grid');
+      const btn = document.getElementById('btn-execute-print-photos');
+      const items = state.galleryItems || [];
+      if (!items.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:24px 8px;font-size:13px;">ยังไม่มีรูปภาพในคลัง 📸</div>';
+        if (btn) { btn.disabled = true; btn.textContent = '🖨️ พิมพ์รูปที่เลือก (0)'; }
+        return;
+      }
+      grid.innerHTML = items.map(it => {
+        const checked = _printSelectedIds.has(it.id);
+        const candidates = getGalleryImgCandidates(it, false);
+        return `
+          <div onclick="togglePrintPhotoSelection('${it.id}')" style="cursor:pointer;position:relative;border-radius:12px;padding:4px;background:var(--bg);border:2px solid ${checked ? 'var(--primary)' : 'var(--border)'};text-align:center;">
+            <div style="position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:${checked ? 'var(--primary)' : 'rgba(255,255,255,0.9)'};color:#fff;border:1.5px solid ${checked ? 'var(--primary)' : 'var(--border)'};font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">${checked ? '✓' : ''}</div>
+            <img src="${candidates[0]}" referrerpolicy="no-referrer" style="width:100%;height:110px;object-fit:contain;display:block;border-radius:8px;" />
+            <div style="font-size:10px;font-weight:700;color:var(--text);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.caption || 'Photos by Bosu')}</div>
+          </div>
+        `;
+      }).join('');
+      if (btn) {
+        btn.disabled = _printSelectedIds.size === 0;
+        btn.textContent = `🖨️ พิมพ์รูปที่เลือก (${_printSelectedIds.size} ภาพ)`;
+      }
+    }
+
+    async function executePrintSelectedPhotos() {
+      const chosen = (state.galleryItems || []).filter(it => _printSelectedIds.has(it.id));
+      if (!chosen.length) return;
+      closeAdminPrintModal();
+      showCuteLoader('กำลังเตรียมรูปภาพสำหรับพิมพ์...');
+
+      const area = document.getElementById('print-report-area');
+      area.innerHTML = chosen.map((it, idx) => {
+        const src = getGalleryImgCandidates(it, true)[0];
+        const cleanTime = cleanTimeDisplay(it.timeStr);
+        const brk = idx < chosen.length - 1 ? 'page-break-after:always;' : '';
+        return `
+          <div style="min-height:92vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;${brk}">
+            <img class="printable-photo-img" src="${src}" referrerpolicy="no-referrer" alt="Photo"
+              style="max-width:175mm;max-height:245mm;width:auto;height:auto;object-fit:contain;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,0.12);" />
+            <div style="margin-top:10px;font-size:14px;font-weight:700;color:#2D2235;">${escapeHtml(it.caption || 'Photos by Bosu')}</div>
+            <div style="font-size:12px;color:#64748B;">${escapeHtml(formatDateToThaiBE(it.dateStr) || '')}${cleanTime ? ' • ' + escapeHtml(cleanTime) : ''}</div>
+          </div>
+        `;
+      }).join('');
+
+      const imgs = Array.from(area.querySelectorAll('img.printable-photo-img'));
+      await Promise.race([
+        Promise.all(imgs.map(im => im.complete ? Promise.resolve() : new Promise(res => { im.onload = res; im.onerror = res; }))),
+        new Promise(res => setTimeout(res, 6000))
+      ]);
+
+      hideCuteLoader();
+      window.print();
+    }
+
     function printGalleryReport() {
       const boothName = getSavedBoothName();
       const todayBE = formatDateToThaiBE(new Date());
@@ -4999,6 +5151,10 @@
       }
       if (!document.getElementById('cute-notice-modal').classList.contains('hidden')) {
         if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); hideCuteNotice(); }
+        return;
+      }
+      if (!document.getElementById('admin-print-modal').classList.contains('hidden')) {
+        if (e.key === 'Escape') { e.preventDefault(); closeAdminPrintModal(); }
         return;
       }
       if (!document.getElementById('maintenance-screen').classList.contains('hidden') &&

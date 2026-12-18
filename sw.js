@@ -1,7 +1,8 @@
-const CACHE_NAME = 'photos-by-bosu-pwa-v26';
+const CACHE_NAME = 'photos-by-bosu-pwa-v27';
 const ASSETS = [
   './',
   './index.html',
+  './poster-a4.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
